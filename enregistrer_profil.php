@@ -1,22 +1,68 @@
 <?php
 
-// Inclusion du fichier contenant les règles de validation et les fonctions associées
-require_once 'valider_formulaire.php';
+// Inclusion du fichier contenant la classe de validation
+require_once 'validator.class.php';
 
-// Initialisation du tableau des messages d'erreurs
-$messagesErreurs = [];
+// Définition des règles que l'on souhaite vérifier pour chaque champ du formulaire
+$reglesValidation = [
+    'prenom' => [
+        'obligatoire' => true,
+'type' => 'string',
+'longueur_min' => 2,
+'longueur_max' => 10,
+'format' => '/^[a-zA-ZÀ-ÿ\'-]+$/'
+    ],
+'nom' => [
+    'obligatoire' => false,
+'type' => 'string',
+'longueur_min' => 2,
+'longueur_max' => 10,
+'format' => '/^[a-zA-ZÀ-ÿ\'-]+$/'
+],
+'email' => [
+    'obligatoire' => true,
+'type' => 'string',
+'longueur_min' => 5,
+'longueur_max' => 255,
+'format' => FILTER_VALIDATE_EMAIL
+],
+'tel' => [
+    'obligatoire' => false,
+'type' => 'string',
+'longueur_min' => 10,
+'longueur_max' => 14,
+'format' => '/^0\d(\s|-|.)?(\d{2}(\s|-|.)?){4}$/'
+],
+'experience' => [
+    'obligatoire' => false,
+'type' => 'numeric',
+'plage_min' => 0,
+'plage_max' => 50
+],
+'naissance' => [
+    'obligatoire' => false,
+'type' => 'string',
+'longueur_exacte' => 10,
+'format' => '/^\d{4}-\d{2}-\d{2}$/',
+'plage_min' => '1950-01-01',
+'plage_max' => '2010-12-31'
+],
+'site' => [
+    'obligatoire' => false,
+'type' => 'string',
+'format' => FILTER_VALIDATE_URL
+]
+];
 
-// Validation de chaque champ du formulaire selon les règles définies dans $reglesValidation
-foreach ($reglesValidation as $champ => $regles)
-{
-    if (isset($_POST[$champ]))
-    {
-        $valide = validerChamp($champ, $_POST[$champ], $regles, $messagesErreurs);
-    }
-}
+// Instanciation de la classe de validation
+$validator = new Validator($reglesValidation);
 
-// Validation spécifique pour la photo de profil
-$photoValide = validerUploadEtPhoto($_FILES['photo_profil'], $messagesErreurs);
+// Récupération des données du formulaire
+$donnees = $_POST;
+
+// Validation des données
+$donneesValides = $validator->valider($donnees);
+$messagesErreurs = $validator->getMessagesErreurs();
 
 ?>
 
@@ -36,41 +82,14 @@ $photoValide = validerUploadEtPhoto($_FILES['photo_profil'], $messagesErreurs);
 <h2 class="mb-4">Détails du Profil Utilisateur</h2>
 
 <ul class="list-group mb-4">
-<li class="list-group-item"><strong>Prénom :</strong> <?= htmlspecialchars($_POST['prenom']); ?></li>
-<li class="list-group-item"><strong>Nom :</strong> <?= htmlspecialchars($_POST['nom']); ?></li>
-<li class="list-group-item"><strong>Email :</strong> <?= htmlspecialchars($_POST['email']); ?></li>
-<li class="list-group-item"><strong>Années d'expérience professionnelle :</strong> <?= htmlspecialchars($_POST['experience']); ?></li>
-<li class="list-group-item"><strong>Date de Naissance :</strong> <?= htmlspecialchars($_POST['naissance']); ?></li>
-<li class="list-group-item"><strong>Site Web :</strong> <?= htmlspecialchars($_POST['site']); ?></li>
-<li class="list-group-item"><strong>Téléphone :</strong> <?= htmlspecialchars($_POST['tel']); ?></li>
+<li class="list-group-item"><strong>Prénom :</strong> <?= $_POST['prenom']; ?></li>
+<li class="list-group-item"><strong>Nom :</strong> <?= $_POST['nom']; ?></li>
+<li class="list-group-item"><strong>Email :</strong> <?= $_POST['email']; ?></li>
+<li class="list-group-item"><strong>Années d'expérience professionnelle :</strong> <?= $_POST['experience']; ?></li>
+<li class="list-group-item"><strong>Date de Naissance :</strong> <?= $_POST['naissance']; ?></li>
+<li class="list-group-item"><strong>Site Web :</strong> <?= $_POST['site']; ?></li>
+<li class="list-group-item"><strong>Téléphone :</strong> <?= $_POST['tel']; ?></li>
 </ul>
-
-<?php
-// Affichage de la photo de profil si elle est valide
-if (isset($_FILES['photo_profil']) && $_FILES['photo_profil']['error'] === UPLOAD_ERR_OK && $photoValide)
-{
-    $uploadDir = 'uploads/';
-    $fileName = time() . '_' . basename($_FILES['photo_profil']['name']);
-    $filePath = $uploadDir . $fileName;
-
-    if (move_uploaded_file($_FILES['photo_profil']['tmp_name'], $filePath))
-    {
-        echo '<div class="text-center">';
-        echo '<h5 class="mb-3">Photo de Profil :</h5>';
-        echo '<img src="' . htmlspecialchars($filePath) . '" alt="Photo de Profil" class="img-thumbnail mb-3" style="max-width: 150px;">';
-        echo '<br>';
-        echo '</div>';
-    }
-    else
-    {
-        echo '<p class="text-danger">Erreur : Le fichier n\'a pas pu être déplacé dans le dossier de destination.</p>';
-    }
-}
-else
-{
-    echo '<p>Aucune photo de profil téléchargée ou erreur lors du téléchargement.</p>';
-}
-?>
 
 <div class="text-center mb-4">
 <a href="index.html" class="btn btn-secondary mt-4">Retour à l'édition</a>
@@ -78,18 +97,14 @@ else
 
 <?php
 // Affichage des éventuels messages d'erreurs
-if (empty($messagesErreurs))
-{
+if (empty($messagesErreurs)) {
     echo "<p class='text-success'>Les données soumises sont valides.</p>";
-}
-else
-{
+} else {
     echo "<div class='alert alert-danger'>";
     echo "<h4>Erreurs de Validation :</h4>";
     echo "<ul>";
-    foreach ($messagesErreurs as $erreur)
-    {
-        echo "<li>" . htmlspecialchars($erreur) . "</li>";
+    foreach ($messagesErreurs as $erreur) {
+        echo "<li>$erreur</li>";
     }
     echo "</ul>";
     echo "</div>";
